@@ -34,21 +34,25 @@ body{display:flex;flex-direction:column}
 .tg{text-align:center;font:bold 8px system-ui;color:var(--or);border-bottom:1px solid #333}
 .nm{background:#1d1d1d;border:1px solid #000;border-bottom:3px solid var(--or);color:#fff;font:bold 9px system-ui;text-align:center;padding:5px 2px;height:32px;overflow:hidden;cursor:pointer}
 .m .nm{border-bottom-color:#e0372e;background:#a8282b}
-#eqp{background:#111;border-top:2px solid var(--or);padding:8px 10px}
+#eqp{max-height:55vh;overflow-y:auto;background:#111;border-top:2px solid var(--or);padding:8px 10px}
 #eqh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
 #eqh b{color:var(--or);letter-spacing:1px}
 #pre{display:flex;gap:4px;margin-left:auto}
-#bands{display:flex;justify-content:space-between}
+#bands{display:flex;justify-content:space-between;overflow-x:auto;padding-bottom:4px}
 .band{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;color:#888;font-size:10px}
 .band em{font-style:normal;color:var(--cy);font-family:monospace}
 .band input[type=range]{writing-mode:vertical-lr;direction:rtl;height:110px;width:28px;accent-color:var(--or)}
 .nb{width:100%;max-width:50px;background:#000;color:var(--cy);border:1px solid #333;border-radius:3px;font:bold 10px monospace;text-align:center;padding:4px 0;-moz-appearance:textfield}
 .nb::-webkit-inner-spin-button,.nb::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.kw{display:flex;flex-direction:column;align-items:center;gap:2px;font:bold 9px system-ui;color:#888}
+.kn{touch-action:none;cursor:ns-resize}.kn svg{width:100%;height:100%;display:block}
+.kv{color:var(--cy);font:bold 10px monospace;min-height:12px}
+.band{min-width:68px;gap:10px;padding:4px 0}
 [hidden]{display:none!important}
 </style></head><body>
 <div id="bar"><button class="tb on" id="bMix">MIX/GAIN</button><button class="tb" id="bEdit">EDIT</button><button class="tb" id="bAll">▶ TODOS</button><label class="tb" id="bDir">📁 PASTA<input type="file" id="fDir" webkitdirectory multiple hidden></label><span id="st">Toque em 📂 num canal para carregar músicas do pendrive</span></div>
 <div id="mix"></div>
-<div id="eqp" hidden><div id="eqh"><b id="eqt"></b><span style="color:#888">12 bandas · ±20 dB · sem limitador · toque duplo zera</span><div id="pre"></div></div><div id="bands"></div></div>
+<div id="eqp" hidden><div id="eqh"><b id="eqt"></b><span style="color:#888">12 bandas · ±20 dB · sem limitador · arraste cada botão para cima/baixo · toque 2x zera</span><div id="pre"></div></div><div id="bands"></div></div>
 <script>
 const N=8,F=[40,80,160,315,630,1250,2500,5000,8000,10000,12500,16000];
 const PRE={Flat:[0,0,0,0,0,0,0,0,0,0,0,0],Graves:[8,7,5,2,0,0,0,0,0,0,0,0],Voz:[-3,-2,-1,0,2,4,5,3,1,0,-1,-2],Agudos:[0,0,0,0,0,0,1,3,5,6,6,5],Loud:[6,5,2,0,-2,-3,-2,0,3,5,6,6]};
@@ -117,7 +121,39 @@ function pick(i){
   $('eqt').textContent='EQ — CH '+(i+1);draw();show(true);
 }
 function show(on){$('eqp').hidden=!on;$('bEdit').classList.toggle('on',on);$('bMix').classList.toggle('on',!on);setTimeout(placeAll,30)}
+const ang=t=>-135+270*t,pt=(r,d)=>[24+r*Math.sin(d*Math.PI/180),24-r*Math.cos(d*Math.PI/180)];
+const arc=(r,a,b)=>{if(Math.abs(b-a)<.5)return'';const p=pt(r,a),q=pt(r,b);return'M'+p[0]+' '+p[1]+'A'+r+' '+r+' 0 '+(Math.abs(b-a)>180?1:0)+' 1 '+q[0]+' '+q[1]};
+function knob(o){
+  const w=mk('div','kw'),e=mk('div','kn'),kv=mk('div','kv'),last={t:0};
+  const t2v=t=>o.rnd(o.log?o.min*Math.pow(o.max/o.min,t):o.min+(o.max-o.min)*t);
+  const v2t=v=>Math.max(0,Math.min(1,o.log?Math.log(v/o.min)/Math.log(o.max/o.min):(v-o.min)/(o.max-o.min)));
+  e.style.width=e.style.height=o.size+'px';
+  e.innerHTML='<svg viewBox="0 0 48 48"><path d="'+arc(20,-135,135)+'" stroke="#2a2a2a" stroke-width="4" fill="none" stroke-linecap="round"/><path class="va" stroke="'+o.col+'" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="24" cy="24" r="14" fill="#4a4a4a" stroke="#000" stroke-width="1.5"/><circle cx="24" cy="24" r="10" fill="#666"/><line class="ln" x1="24" y1="24" x2="24" y2="11" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>';
+  const va=e.querySelector('.va'),ln=e.querySelector('.ln');
+  const upd=()=>{const a=ang(v2t(o.v)),a0=o.bip?0:-135;va.setAttribute('d',arc(20,Math.min(a0,a),Math.max(a0,a)));ln.setAttribute('transform','rotate('+a+' 24 24)');kv.textContent=o.fmt(o.v)};
+  e.onpointerdown=ev=>{
+    e.setPointerCapture(ev.pointerId);const n=Date.now();
+    if(n-last.t<320){o.v=o.def;o.set(o.v);upd()}
+    last.t=n;const y0=ev.clientY,t0=v2t(o.v);
+    e.onpointermove=m=>{o.v=t2v(Math.max(0,Math.min(1,t0+(y0-m.clientY)/(o.sens||170))));o.set(o.v);upd()};
+  };
+  e.onpointerup=e.onpointercancel=()=>e.onpointermove=null;
+  upd();w.append(mk('div','',o.lab),e,kv);return w;
+}
+const fk=v=>v>=1000?(v/1000).toFixed(v>=10000?1:2)+'k':String(Math.round(v));
 function draw(){
+  const c=chs[sel],B=$('bands');B.innerHTML='';
+  F.forEach((f,i)=>{
+    const d=mk('div','band');
+    d.append(
+      knob({lab:'GAIN',min:-20,max:20,v:c.eq[i],def:0,bip:true,size:56,col:'#e8742e',rnd:v=>Math.round(v*2)/2,fmt:v=>(v>0?'+':'')+v.toFixed(1),set:v=>{c.eq[i]=v;apply(c)}}),
+      knob({lab:'FREQ',min:20,max:20000,log:true,v:c.fr[i],def:F[i],size:42,col:'#19e0e8',rnd:Math.round,fmt:fk,set:v=>{c.fr[i]=v;apply(c)}}),
+      knob({lab:'Q',min:.1,max:18,log:true,v:c.q[i],def:1.4,size:42,col:'#19e0e8',rnd:v=>Math.round(v*10)/10,fmt:v=>v.toFixed(1),set:v=>{c.q[i]=v;apply(c)}})
+    );
+    B.append(d);
+  });
+}
+function drawOld(){
   const c=chs[sel],B=$('bands');B.innerHTML='';
   F.forEach((f,i)=>{
     const d=mk('div','band'),v=mk('em','',c.eq[i]),r=mk('input');
